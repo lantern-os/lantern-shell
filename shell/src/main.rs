@@ -77,11 +77,14 @@ const DECISIONS_MAX: usize = 64;
 
 const RBR_THR: usize = 0;
 const IER: usize = 1;
+const MCR: usize = 4;
 const LSR: usize = 5;
 const IER_RX_AVAILABLE: u8 = 1 << 0;
 /// An XScale-style UART's receive time-out interrupt and unit enable (`lantern_abi::console`): the K3's.
 const IER_XSCALE_RX_TIMEOUT: u8 = 1 << 4;
 const IER_XSCALE_UNIT_ENABLE: u8 = 1 << 6;
+/// OUT2: on an XScale-style UART, connects its interrupt output to the interrupt controller. QEMU's ns16550a ignores it.
+const MCR_OUT2: u8 = 1 << 3;
 const LSR_DATA_READY: u8 = 1 << 0;
 const LSR_THR_EMPTY: u8 = 1 << 5;
 
@@ -204,6 +207,11 @@ fn run(arg0: usize) -> ! {
     // through its time-out interrupt.
     let xscale = if layout().xscale { IER_XSCALE_RX_TIMEOUT | IER_XSCALE_UNIT_ENABLE } else { 0 };
     uart_write(IER, IER_RX_AVAILABLE | xscale);
+    // Without OUT2 an XScale UART raises no interrupt at all, whatever its IER says. The firmware polls, so it may leave
+    // OUT2 clear. The modem lines it set are kept.
+    if layout().xscale {
+        uart_write(MCR, uart_read(MCR) | MCR_OUT2);
+    }
     let _ = write!(out, "\nLanternOS. This console is the shell's alone: no app can write to it.\nType help for commands.\n");
     if !bound {
         let _ = writeln!(out, "lantern: the console's interrupt couldn't be bound; typing won't work.");
