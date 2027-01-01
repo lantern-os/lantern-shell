@@ -61,6 +61,8 @@ const STORE_CONSOLE_CPTR: usize = 12;
 const STORE_CONSOLE_VADDR: usize = 0x9002_0000;
 /// RFC-0035: the wallet's endpoint under `identity::READER_BADGE`: what it presented, never a key.
 const WALLET_READER_CPTR: usize = 13;
+/// RFC-0041: the random-number driver's endpoint under `net::random_badge::READER`: how it is, never a random byte.
+const RNG_READER_CPTR: usize = 15;
 /// The archiver, under its reader badge ([RFC-0038](https://github.com/lantern-os/lantern-rfcs/blob/main/rfcs/0038-signed-models-and-kept-audit-history.md)).
 const ARCHIVE_CPTR: usize = 14;
 
@@ -405,6 +407,7 @@ fn handle_line(out: &mut Console, line: &[u8], state: Prompt, launching: &mut Op
         Command::Grants => grants(out),
         Command::Files => files(out),
         Command::Identities => identities(out),
+        Command::Randomness => randomness(out),
         Command::Archive(from) => archive(out, from),
         Command::Read(file) => {
             let mut content = [0u8; 256];
@@ -540,6 +543,23 @@ fn identities(out: &mut Console) {
     if !any {
         let _ = out.write_str("  none presented yet\n");
     }
+}
+
+fn randomness(out: &mut Console) {
+    use lantern_abi::net::RandomState;
+    let _ = match lantern_abi::net::random_state(RNG_READER_CPTR) {
+        Ok(Some(RandomState::Serving { kept, outputs })) => {
+            let seed = if kept { "a seed kept on the disk, replaced at this start" } else { "no seed: this disk has no place for one" };
+            writeln!(
+                out,
+                "  working: the generator and timing jitter passed their health tests; {seed}; {outputs} output{} given",
+                if outputs == 1 { "" } else { "s" }
+            )
+        }
+        Ok(Some(RandomState::Absent)) => out.write_str("  none: this machine has no generator LanternOS can use\n"),
+        Ok(Some(RandomState::Failed(step))) => writeln!(out, "  failed at step {step}, and refusing every request"),
+        Ok(None) | Err(_) => out.write_str("lantern: the random-number driver couldn't be reached.\n"),
+    };
 }
 
 /// Who a principal is, as the binder knows from the packages it verified.

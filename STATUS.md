@@ -100,6 +100,8 @@
   and its policy allows the greeter alice.test and bob.test. The launcher maps a channel to the wallet for an app that
   asks. The shell names identities in prompts and the audit log (peer, key prefix, length), and `identities` lists each
   one presented. 28 binder tests.
+- **`randomness` (2027-01-01, [RFC-0041](https://github.com/lantern-os/lantern-rfcs/blob/main/rfcs/0041-root-of-trust-on-the-k3.md), a Draft).** The shell asks the random-number driver how it is, under a
+  badge that never gets a random byte, and shows whether it's working, absent, or stopped at a failed test.
 ## Next
 - A person-set consent limit and a visible countdown; and scoped, time-bounded grants with standard capability shapes, so
   prompts say what they mean (SH2).
