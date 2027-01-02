@@ -63,6 +63,8 @@ const STORE_CONSOLE_VADDR: usize = 0x9002_0000;
 const WALLET_READER_CPTR: usize = 13;
 /// RFC-0041: the random-number driver's endpoint under `net::random_badge::READER`: how it is, never a random byte.
 const RNG_READER_CPTR: usize = 15;
+/// The same RFC: boot's list of what booted, mapped read-only.
+const MEASUREMENTS_VADDR: usize = 0x9003_0000;
 /// The archiver, under its reader badge ([RFC-0038](https://github.com/lantern-os/lantern-rfcs/blob/main/rfcs/0038-signed-models-and-kept-audit-history.md)).
 const ARCHIVE_CPTR: usize = 14;
 
@@ -408,6 +410,7 @@ fn handle_line(out: &mut Console, line: &[u8], state: Prompt, launching: &mut Op
         Command::Files => files(out),
         Command::Identities => identities(out),
         Command::Randomness => randomness(out),
+        Command::Measurements => measurements(out),
         Command::Archive(from) => archive(out, from),
         Command::Read(file) => {
             let mut content = [0u8; 256];
@@ -542,6 +545,30 @@ fn identities(out: &mut Console) {
     }
     if !any {
         let _ = out.write_str("  none presented yet\n");
+    }
+}
+
+/// Each hash in full, to compare with `lantern-mkdisk --hash` of the files it should be.
+fn measurements(out: &mut Console) {
+    use lantern_abi::measure::{Measurements, IMAGE, PAGE};
+    // SAFETY: the loader mapped boot's page read-only at MEASUREMENTS_VADDR for this program's whole life, and nothing can
+    // write it.
+    let page = unsafe { &*(MEASUREMENTS_VADDR as *const [u8; PAGE]) };
+    let Some(list) = Measurements::read(page) else {
+        let _ = out.write_str("lantern: boot left no measurements.\n");
+        return;
+    };
+    let mut line = |name: &str, hash: &[u8]| {
+        let _ = write!(out, "  {name:<17} ");
+        hash.iter().for_each(|b| {
+            let _ = write!(out, "{b:02x}");
+        });
+        let _ = out.write_str("\n");
+    };
+    list.entries().for_each(|(name, hash)| line(name, hash));
+    line("summary", list.summary());
+    if !list.entries().any(|(name, _)| name == IMAGE) {
+        let _ = out.write_str("  the boot image itself wasn't measured: LanternOS's EFI loader didn't start it\n");
     }
 }
 

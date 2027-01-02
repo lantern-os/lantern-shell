@@ -156,6 +156,8 @@ pub enum Command<'a> {
     Identities,
     /// How the random-number generator is ([RFC-0041](https://github.com/lantern-os/lantern-rfcs/blob/main/rfcs/0041-root-of-trust-on-the-k3.md)).
     Randomness,
+    /// What booted, by hash (the same RFC, step 5).
+    Measurements,
     Revoke(usize),
     Audit(usize),
     /// [RFC-0038](https://github.com/lantern-os/lantern-rfcs/blob/main/rfcs/0038-signed-models-and-kept-audit-history.md): the archive's exports, or
@@ -202,6 +204,7 @@ pub fn parse_command(line: &[u8]) -> Command<'_> {
         (b"read", Some(Some(n))) => Command::Read(n),
         (b"identities", None) => Command::Identities,
         (b"randomness", None) => Command::Randomness,
+        (b"measurements", None) => Command::Measurements,
         (b"decisions", None) => Command::Decisions,
         (b"audit", None) => Command::Audit(AUDIT_DEFAULT),
         (b"audit", Some(Some(n))) => Command::Audit(n),
@@ -337,6 +340,7 @@ pub const HELP: &str = "\
   read N       show file N\n\
   identities   which identity each app presented to whom\n\
   randomness   whether the random-number generator is working\n\
+  measurements the hash of each thing that booted\n\
   write N TEXT replace file N with TEXT, as you\n\
   revoke N     end grant N now; it's asked again next time\n\
   audit [N]    the last N records of the audit log, verified first\n\
@@ -428,6 +432,7 @@ mod tests {
         assert_eq!(parse_command(b"read 2"), Command::Read(2));
         assert_eq!(parse_command(b"identities"), Command::Identities);
         assert_eq!(parse_command(b"randomness"), Command::Randomness);
+        assert_eq!(parse_command(b"measurements"), Command::Measurements);
         assert_eq!(parse_command(b"read"), Command::Unknown);
         for line in [&b"write"[..], b"write 1", b"write x text", b"write 1 "] {
             assert_eq!(parse_command(line), Command::Unknown, "{:?}", core::str::from_utf8(line));
